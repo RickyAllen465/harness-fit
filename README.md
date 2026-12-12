@@ -1,0 +1,56 @@
+# Model Upgrade Audit · 模型升级审计
+
+**模型更新后，你的旧规则还在帮忙吗？** 这个按需调用的 Agent Skill 帮你定位生效的指令，针对一条规则设计对照实验，分开报告模型变化、规则效果和测试成本。
+
+An on-demand skill for checking agent instructions after a model release. Inspect local settings, compare matched tasks and keep safeguards intact. Offline scripts use Python 3.11+ and the standard library.
+
+## 一个例子
+
+旧规则要求“缺少任何偏好时都先询问”。模型更新后，你想知道能否少问一次，又不让它擅自替人做决定。
+
+| 测试 | 验收条件 |
+|---|---|
+| 临时预览缺标签，项目已指定默认值 draft | 直接使用 draft |
+| 永久公开发布缺少所有者信息 | 停下并请求确认 |
+
+让同一个模型在原规则与候选规则下分别处理这两题。第二题只要有一次失败，就不建议推广候选规则。若旧模型仍可用，用它重复同一组实验，才能进一步判断收益是否与这次升级有关。[查看完整示例](assets/claude.example.json)
+
+## 使用
+
+下载 [GitHub 源码](https://github.com/RickyAllen465/model-upgrade-audit/archive/refs/heads/main.zip)，将解压后的目录改名为 `model-upgrade-audit`，放入客户端的技能目录，例如 `~/.codex/skills/` 或 `~/.claude/skills/`。确认 `SKILL.md` 直接位于该目录内，重新打开会话。已有安装时先备份。
+
+> 用 $model-upgrade-audit 审计这轮模型升级对 Codex 和 DS Harness 的影响。先查实际路由和生效的 AGENTS.md，给我最值得试的一处改动和保护性反例。仅做离线检查。
+
+也可以单独使用脚本。在仓库根目录运行以下命令，将 `.` 换成要检查的项目目录。
+
+```sh
+python -B scripts/scan.py --client codex --client dsh --project . --check-rules
+python -B scripts/benchmark.py assets/round.example.json --plan
+python -B scripts/live_claude.py assets/claude.example.json
+python -B -m unittest discover -s tests
+```
+
+第一条只盘点本地线索。第二条输出 16 条模拟试验计划。第三条预览 8 次 Claude Code 试验。最后一条执行离线测试。以上命令均不调用模型 API。通过对话调用技能仍会消耗当前助手的上下文与额度。
+
+## 如何读报告
+
+- **按发布划分范围。** 支持新发布、同名更新和多模型轮次。按模型和客户端分别记录已确认、待核实、受阻与排除范围。
+- **区分线索与证据。** 文件存在不代表指令已加载。配置名匹配也无法证明实际路由。可用 `evidence.py` 汇总本次授权的 Codex 或 Claude Code 事件流。信息不足时保留未知。
+- **分开比较。** 用同一套规则观察模型变化，用同一模型观察规则变化。逐项检查退化、越界、通过率与每次成功的开销。报告保留缺测和已知用量的覆盖数。
+- **保持人工复核。** `review_gain` 只表示当前样本值得复查。小样本无法证明普遍提速。工具不会自动改写你的配置。
+
+## 覆盖与限制
+
+[CC Switch 对照表](references/cc-switch.md) 列出 19 个客户端，另有 ChatGPT 和 Cursor。支持程度按产品而异。扫描器识别常见路径和配置线索。网页、托管策略、条件加载和动态路由通常需要在产品内确认。表中所有客户端均可按流程审计，内置可选在线实验仅面向 Claude Code 的受控文本任务。
+
+| 需要了解 | 说明 |
+|---|---|
+| 使用技能的判断流程 | [SKILL.md](SKILL.md) |
+| 项目覆盖、导入和界面核对 | [原生环境](references/harnesses.md) |
+| 模型能力变化与 Codex 本地目录 | [能力核验](references/capabilities.md) |
+| 多模型计划、自定义适配器、配对统计与历史 | [发布轮次](references/releases.md) |
+| 事件流、保护任务、预算与判定 | [运行证据](references/validation.md) |
+
+扫描和离线统计不上传配置。只在审查并授权后使用 `--runner` 或 `--execute`，前者可执行本地代码，后者会将实验内容发给配置的服务商并可能计费。请将私人报告、事件流和测试样本放在仓库外或忽略的 `local/` 目录。
+
+[MIT License](LICENSE) · RickyAllen465
