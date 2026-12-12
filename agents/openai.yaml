@@ -1,0 +1,4 @@
+interface:
+  display_name: "模型升级审计"
+  short_description: "按单个模型或一轮发布审计受影响的环境，比较配置效果与历史表现"
+  default_prompt: "用 $model-upgrade-audit 核对本轮模型能力变化，只检查相关客户端，给出配置建议和可复测的统计，先不改配置。"
