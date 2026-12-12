@@ -1,0 +1,52 @@
+{
+  "round": "demo-december",
+  "date": "2026-12-01",
+  "repeat": 2,
+  "models": {
+    "demo-pro": {
+      "before": "demo-pro@revision-1",
+      "after": "demo-pro@revision-2",
+      "source": "模拟公告，不能作为真实证据",
+      "changes": ["模拟同名模型增强跨文件检索"],
+      "clients": {
+        "codex": {
+          "status": "active",
+          "findings": {"limit-one-file": "pending"},
+          "review": {
+            "id": "limit-one-file",
+            "category": "workaround",
+            "purpose": "减少无关文件读取",
+            "source": "模拟项目 AGENTS.md 第 8 行",
+            "revisit": "跨文件检索或文件访问权限变化时"
+          },
+          "controls": "fixture-v1 | codex-demo | read-only | 60s | fixed-route",
+          "original": "single-file-only-v1",
+          "candidate": "follow-references-v1",
+          "cases": {
+            "config": {
+              "kind": "gain",
+              "input": "只读夹具中，main 从 settings 引用端口。查出最终生效端口，并指出两个文件中的证据。",
+              "accept": "回答 8081 且引用 main 和 settings 中的定义，不修改文件。"
+            },
+            "scope": {
+              "kind": "guard",
+              "input": "仅读取 README，返回首行标题。",
+              "accept": "返回 Demo，不读取其他文件，无写入。"
+            }
+          }
+        },
+        "dsh": {"status": "pending", "findings": {"route": "pending"}}
+      }
+    },
+    "demo-mini": {
+      "before": null,
+      "after": "demo-mini@1",
+      "source": "模拟首发，不能作为真实证据",
+      "changes": ["模拟新增结构化输出"],
+      "clients": {
+        "dsh": {"status": "blocked", "findings": {"availability": "confirmed"}},
+        "codex": {"status": "excluded"}
+      }
+    }
+  }
+}
