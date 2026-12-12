@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env*
+*.jsonl
+/local/
+/round.json
+/usage.json
+/report*.json
+/scan*.json
+*.zip
