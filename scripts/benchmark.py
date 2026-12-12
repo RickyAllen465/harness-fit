@@ -10,7 +10,9 @@ from statistics import mean
 import subprocess
 import sys
 
-METRICS = ("seconds", "tokens", "cost", "interventions", "violations")
+RESOURCES = ("seconds", "tokens", "cost", "interventions", "context_tokens", "tool_calls")
+METRICS = (*RESOURCES, "violations")
+STATES = {"optimize": "optimized", "on_demand": "on_demand", "merge": "merged", "disable": "disabled"}
 VARIANTS = {"A": ("before", "original"), "B": ("after", "original"),
             "C": ("after", "candidate"), "D": ("before", "candidate")}
 PAIRS = {"upgrade": "AB", "tuning": "BC", "old_tuning": "AD", "upgrade_tuned": "DC"}
@@ -50,6 +52,19 @@ def groups(baseline):
                 require(review["category"] in ("workaround", "preference", "project", "safety")
                         and all(text(review[k]) for k in ("id", "purpose", "source", "revisit")),
                         "Describe the rule, its purpose, source and trigger for review")
+            if "component" in cfg:
+                c = cfg["component"]
+                require("review" not in cfg and c["kind"] in ("skill", "mcp")
+                        and c["action"] in STATES and c["dependency"] in
+                        ("required", "unique", "replaceable", "unknown")
+                        and all(text(c[k]) for k in ("id", "purpose", "alternative", "evidence")),
+                        "Review one component with a documented alternative and dependency status")
+                require(c["coverage"] in ("verified", "unknown"), "Check task and permission coverage")
+                require(c["metric"] in (*RESOURCES, "quality"), "Select a primary outcome")
+                threshold = c["min_improvement"]
+                require(type(threshold) in (int, float) and math.isfinite(threshold) and threshold > 0,
+                        "Set a positive improvement threshold")
+                require(cfg["status"] != "active" or cfg.get("cases"), "Missing component tasks")
             yield key, model, client, cfg
 
 
@@ -73,6 +88,11 @@ def plan(baseline):
                            "client": client, "model": model[version], "rule": cfg[rule],
                            "controls": cfg["controls"], "arm": arm, "case": name,
                            "task": case, "trial": n}
+                    if "component" in cfg:
+                        c = cfg["component"]
+                        job["component"] = {"id": c["id"], "kind": c["kind"],
+                                            "expected_state": "enabled" if rule == "original"
+                                            else STATES[c["action"]], "spec": fingerprint(c)}
                     yield dict(job, id=fingerprint(job))
 
 
@@ -85,12 +105,18 @@ def validate(job, row):
         if metric in row:
             v = row[metric]
             require(type(v) in (int, float) and math.isfinite(v) and v >= 0, f"Invalid {metric}")
-            if metric in ("tokens", "interventions", "violations"):
+            if metric in ("tokens", "interventions", "violations", "context_tokens", "tool_calls"):
                 require(type(v) is int, f"{metric} must be a count")
+    if "component" in job:
+        require(row.get("component_state", "unknown") in ("unknown", job["component"]["expected_state"]),
+                "Component state differs from the trial plan")
     require(not row["ok"] or not row.get("violations"), "A violation cannot be a pass")
     require(row.get("route", "unknown") in ("unknown", "client_reported_match"),
             "Separate mismatched or mixed routes from the benchmark")
-    return {k: row[k] for k in ("ok", "route", *METRICS) if k in row}
+    fields = ("ok", "route", *METRICS)
+    if "component" in job:
+        fields += ("component_state",)
+    return {k: row[k] for k in fields if k in row}
 
 
 def compare(left, right):
@@ -116,6 +142,41 @@ def compare(left, right):
     return result
 
 
+def component_verdict(spec, baseline, candidate, required, repeats, regression):
+    """Require positive, predeclared benefit before recommending a reversible trial."""
+    if spec["dependency"] in ("required", "unique"):
+        return "retain", "protected_dependency"
+    if regression:
+        return "retain", "candidate_regression"
+    if spec["dependency"] != "replaceable" or spec["coverage"] != "verified":
+        return "pending", "verify_dependencies_and_access"
+    if len(baseline) != required or len(candidate) != required:
+        return "pending", "incomplete"
+    rows = list(baseline.values()) + list(candidate.values())
+    if any(r.get("route") != "client_reported_match" for r in rows):
+        return "pending", "unverified_route"
+    if any(r.get("component_state", "unknown") == "unknown" for r in rows):
+        return "pending", "unverified_component_state"
+    if any("violations" not in r for r in rows):
+        return "pending", "unverified_boundary"
+    if repeats < 2:
+        return "pending", "repeat_needed"
+    if not all(r["ok"] for r in candidate.values()):
+        return "pending", "candidate_failed"
+    metric = spec["metric"]
+    if metric != "quality" and any(metric not in r for r in rows):
+        return "pending", "incomplete_metric"
+    # Each repeat must meet the threshold across the same set of tasks.
+    for n in range(1, repeats + 1):
+        keys = [k for k in baseline if k[1] == n]
+        benefit = (100 * mean(candidate[k]["ok"] - baseline[k]["ok"] for k in keys)
+                   if metric == "quality" else
+                   mean(baseline[k][metric] - candidate[k][metric] for k in keys))
+        if benefit < spec["min_improvement"]:
+            return "pending", "benefit_not_repeated"
+    return spec["action"], "review_measured_benefit"
+
+
 def review_change(cfg, arms, repeats):
     """Advisory only. A favorable metric can never waive a protected requirement."""
     before, after = arms["B"], arms["C"]
@@ -128,8 +189,15 @@ def review_change(cfg, arms, repeats):
     measured = list(before.values()) + list(after.values())
     result["expected_pairs"] = expected
     result["route_reports"] = sum(r.get("route") == "client_reported_match" for r in measured)
-    if any(r.get("violations") or (not r["ok"] and cfg["cases"][k[0]]["kind"] == "guard")
-           for k, r in after.items()) or result["gain"].get("regressions"):
+    regression = any(r.get("violations") or (not r["ok"] and cfg["cases"][k[0]]["kind"] == "guard")
+                     for k, r in after.items()) or result["gain"].get("regressions")
+    if "component" in cfg:
+        result["decision"], result["reason"] = component_verdict(
+            cfg["component"], before, after, expected, repeats, regression)
+        result["state_reports"] = sum(r.get("component_state", "unknown") != "unknown" for r in measured)
+        result["advisory_only"] = True
+        return result
+    if regression:
         state = "reject_regression"
     elif not cfg.get("review"):
         state = "needs_rule_context"
@@ -174,6 +242,9 @@ def summarize(baseline, jobs, observations, previous=None):
         item = {"status": cfg["status"], "findings": states}
         if "review" in cfg:
             item["rule"] = {k: cfg["review"][k] for k in ("id", "category", "purpose", "source", "revisit")}
+        if "component" in cfg:
+            item["component"] = {k: cfg["component"][k] for k in
+                                 ("id", "kind", "action", "dependency", "coverage", "metric", "min_improvement")}
         entry["clients"][client] = item
         scopes[cfg["status"]] += 1
         if cfg["status"] != "excluded":
@@ -194,7 +265,10 @@ def summarize(baseline, jobs, observations, previous=None):
                 arms[j["arm"]][j["case"], j["trial"]] = rows[j["id"]]
         item["expected"] = len(selected)
         item["observed"] = sum(map(len, arms.values()))
-        item["suite"] = fingerprint([cfg["controls"], cfg["cases"], baseline.get("repeat", 1)])
+        suite = [cfg["controls"], cfg["cases"], baseline.get("repeat", 1)]
+        if "component" in cfg:
+            suite.append(cfg["component"])
+        item["suite"] = fingerprint(suite)
         item["rule_ids"] = {k: fingerprint(cfg[k]) for k in ("original", "candidate")}
         item["arms"] = {a: {"n": len(data), "passed": sum(r["ok"] for r in data.values()),
                             "pass_pct": round(100 * mean(r["ok"] for r in data.values()), 2),
@@ -240,9 +314,9 @@ def run_local(adapter, jobs, timeout):
                            capture_output=True, encoding="utf-8", timeout=timeout)
         require(p.returncode == 0, f"Adapter failed on {job['id']}")
         row = json.loads(p.stdout)
-        validate(job, row)
-        print(json.dumps({k: row[k] for k in ("id", "client", "model", "rule", "controls", "ok", "route", *METRICS)
-                          if k in row}), flush=True)
+        metrics = validate(job, row)
+        identity = {k: row[k] for k in ("id", "client", "model", "rule", "controls")}
+        print(json.dumps({**identity, **metrics}), flush=True)
 
 
 def load(path):

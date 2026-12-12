@@ -11,6 +11,7 @@ import tomllib
 from pathlib import Path
 
 from capabilities import catalog, difference
+import components
 
 # Conventional user roots, native directory overrides, and direct evidence.
 CLIENTS = {
@@ -217,7 +218,7 @@ def inspect_files(root, names, models, fingerprints=False, rules=False):
 
 
 def inventory(clients, models, cwd, home, *, routing=False, skills=False, fingerprints=False,
-              comparisons=(), rules=False):
+              comparisons=(), rules=False, component_mode=None):
     settings = home / ".cc-switch/settings.json"
     cc = {}
     status = "absent"
@@ -240,6 +241,7 @@ def inventory(clients, models, cwd, home, *, routing=False, skills=False, finger
             out["cc_claude"] = cc_claude(home, cc, models)
             out["cc_proxy_setting"] = cc.get("enableLocalProxy") is True
     skill_roots = {"shared": home / ".agents/skills"}
+    client_roots = {}
     project_names = set()
     for key in clients:
         default, env, names = CLIENTS[key]
@@ -265,6 +267,7 @@ def inventory(clients, models, cwd, home, *, routing=False, skills=False, finger
             if not root.is_absolute() or str(root).startswith(("\\\\", "//")):
                 item["locations"][origin] = "manual"
                 continue
+            client_roots.setdefault(key, {})[origin] = root
             files = inspect_files(root, ("AGENTS.md" if origin == "shared" else names) + " skills",
                                   models, fingerprints, rules)
             if key == "codex" and origin == ("environment" if "environment" in roots else "default"):
@@ -297,6 +300,13 @@ def inventory(clients, models, cwd, home, *, routing=False, skills=False, finger
                 break
     if skills:
         out["skills"] = duplicate_skills(skill_roots)
+    if component_mode:
+        chain = [cwd]
+        while chain[-1] != base:
+            chain.append(chain[-1].parent)
+        out["components"] = components.inventory(clients, client_roots, skill_roots, home,
+                                                 chain, compact=component_mode == "summary",
+                                                 check_rules=rule_hints if rules else None)
     return out
 
 
@@ -311,6 +321,8 @@ if __name__ == "__main__":
     cli.add_argument("--check-rules", action="store_true", help="Flag potential obsolete instructions by line")
     cli.add_argument("--cc-routing", action="store_true", help="Check selected Claude preset locally")
     cli.add_argument("--skills", action="store_true", help="Compare user SKILL.md copies by folder name")
+    cli.add_argument("--components", nargs="?", choices=("summary", "full"), const="full",
+                     help="Inventory skill and MCP candidates without starting them")
     cli.add_argument("--fingerprints", action="store_true", help="Hash direct instruction candidates")
     cli.add_argument("--previous", type=Path, help="Compare with a prior scan using the same options")
     cli.add_argument("--project", type=Path, default=Path.cwd())
@@ -323,11 +335,13 @@ if __name__ == "__main__":
     models = sorted(set(args.model).union(*args.compare))
     result = inventory(args.client or CLIENTS, models, cwd, Path.home(),
                        routing=args.cc_routing, skills=args.skills, fingerprints=args.fingerprints,
-                       comparisons=args.compare, rules=args.check_rules)
+                       comparisons=args.compare, rules=args.check_rules, component_mode=args.components)
     result["scope"] = {"models": models, "skills": args.skills,
                        "compare": args.compare, "rules": args.check_rules,
                        "routing": args.cc_routing, "fingerprints": args.fingerprints,
                        "project": hashlib.sha256(str(cwd).encode()).hexdigest()[:16]}
+    if args.components:
+        result["scope"]["components"] = args.components
     if args.previous:
         prev = json.loads(args.previous.read_text(encoding="utf-8-sig"))
         if isinstance(prev.get("scope"), dict):

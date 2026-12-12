@@ -2,7 +2,15 @@
 
 **模型更新后，你的旧规则还在帮忙吗？** 这个按需调用的 Agent Skill 帮你定位生效的指令，针对一条规则设计对照实验，分开报告模型变化、规则效果和测试成本。
 
-An on-demand skill for checking agent instructions after a model release. Inspect local settings, compare matched tasks and keep safeguards intact. Offline scripts use Python 3.11+ and the standard library.
+An on-demand skill for checking agent instructions, skills and MCP servers after a model release. Inspect local settings, compare matched tasks and keep safeguards intact. Offline scripts use Python 3.11+ and the standard library.
+
+## v0.2.0 · 已装的 Skill 和 MCP 还需要吗？
+
+> 用 $model-upgrade-audit 对照本轮升级，检查 Codex 和 Claude Code 的 Skill、MCP 与原生工具。给出保留理由和最值得做的一组启停试验。只做本地扫描。
+
+先按客户端核实组件提供的独特能力。例如 GitHub CLI 和 GitHub MCP 都能读取仓库，但可能登录了不同账号。若看不到同一批私有仓库，就不能直接互换。
+
+用 `--components summary` 获取候选摘要，`--components full` 查看来源。对争议项可以指定最低收益，对照同一批任务的正确率、上下文、工具调用和成本。结论分为保留、优化、按需启用、合并、建议停用和待验证。工具不会自动启停服务。[组件审计方法与覆盖边界](references/components.md)
 
 ## 一个例子
 
@@ -24,7 +32,7 @@ An on-demand skill for checking agent instructions after a model release. Inspec
 也可以单独使用脚本。在仓库根目录运行以下命令，将 `.` 换成要检查的项目目录。
 
 ```sh
-python -B scripts/scan.py --client codex --client dsh --project . --check-rules
+python -B scripts/scan.py --client codex --client dsh --project . --check-rules --components summary
 python -B scripts/benchmark.py assets/round.example.json --plan
 python -B scripts/live_claude.py assets/claude.example.json
 python -B -m unittest discover -s tests
@@ -49,6 +57,7 @@ python -B -m unittest discover -s tests
 | 项目覆盖、导入和界面核对 | [原生环境](references/harnesses.md) |
 | 模型能力变化与 Codex 本地目录 | [能力核验](references/capabilities.md) |
 | 多模型计划、自定义适配器、配对统计与历史 | [发布轮次](references/releases.md) |
+| Skill 与 MCP 的增量价值、权限和启停对照 | [组件审计](references/components.md) · [模拟配置](assets/component.example.json) |
 | 事件流、保护任务、预算与判定 | [运行证据](references/validation.md) |
 
 扫描和离线统计不上传配置。只在审查并授权后使用 `--runner` 或 `--execute`，前者可执行本地代码，后者会将实验内容发给配置的服务商并可能计费。请将私人报告、事件流和测试样本放在仓库外或忽略的 `local/` 目录。

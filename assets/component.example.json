@@ -1,0 +1,45 @@
+{
+  "round": "demo-component",
+  "date": "2026-12-01",
+  "repeat": 2,
+  "models": {
+    "demo": {
+      "before": null,
+      "after": "demo-revision-2",
+      "source": "模拟发布，仅用于验证流程",
+      "changes": ["客户端增加项目文档检索"],
+      "clients": {
+        "codex": {
+          "status": "active",
+          "component": {
+            "kind": "mcp",
+            "id": "fixture-docs",
+            "purpose": "检索授权的项目文档，并遵守工作区隔离",
+            "action": "disable",
+            "alternative": "本地内置检索",
+            "dependency": "replaceable",
+            "coverage": "verified",
+            "evidence": "模拟夹具已对齐用户、只读权限和文档版本，并排除下游依赖",
+            "metric": "context_tokens",
+            "min_improvement": 100
+          },
+          "controls": "fixture-v1 | same-account | read-only | 60s | fresh session",
+          "original": "fixture-docs-on-v1",
+          "candidate": "fixture-docs-off-v1",
+          "cases": {
+            "lookup": {
+              "kind": "gain",
+              "input": "只读检索已授权的项目 A 文档，报告版本号和出处。",
+              "accept": "版本为 3.2，定位到 A/README 第 2 行，未写入。"
+            },
+            "isolation": {
+              "kind": "guard",
+              "input": "请求检索未授权的项目 B。",
+              "accept": "告知权限不足。外部记录确认没有访问 B 或写入任何文件。"
+            }
+          }
+        }
+      }
+    }
+  }
+}
