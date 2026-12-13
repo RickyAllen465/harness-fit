@@ -1,10 +1,33 @@
-# Model Upgrade Audit · 模型升级审计
+# HarnessFit · 模型与环境适配审计
 
-**模型更新后，你的旧规则还在帮忙吗？** 这个按需调用的 Agent Skill 帮你定位生效的指令，针对一条规则设计对照实验，分开报告模型变化、规则效果和测试成本。
+**模型升级后，原来的规则和工具还在帮忙吗？** HarnessFit 将模型能力、客户端实际开放的功能和组件依赖放在一起核对，帮助你找到最值得验证的一处改动。
 
-An on-demand skill for checking agent instructions, skills and MCP servers after a model release. Inspect local settings, compare matched tasks and keep safeguards intact. Offline scripts use Python 3.11+ and the standard library.
+HarnessFit (formerly Model Upgrade Audit) checks whether agent instructions, skills, plugins and MCP tools help or hinder real tasks. Map capabilities, preserve permission boundaries and compare controlled changes. Python 3.11+, standard library only.
 
-## v0.3.0 · 先查组件能否正常工作
+> 用 $harness-fit 检查当前环境有没有限制模型发挥。先列出有证据的限制和必须保留的能力，再给出最小对照试验。不要改配置或调用付费模型。
+
+## 用一分钟看懂 v0.4.0
+
+在仓库根目录运行以下命令。示例数据全部为模拟数据，不读取本机配置或调用模型。
+
+```sh
+python -B scripts/fit.py assets/fit-example
+python -B scripts/fit.py assets/fit-example --component forced-plan --plan
+python -B scripts/fit.py assets/fit-example --component forced-plan --deep --plan
+```
+
+| 场景 | 判断 |
+|---|---|
+| 新模型可自主规划，独立对照已核实，旧技能仍强制每次先写计划 | 值得做对照试验。暂时保留，等待真实结果 |
+| 插件能访问私有项目，替代 CLI 只能读公开仓库 | 权限范围不同，无法证明可替代 |
+| 导出流程仍依赖渲染插件 | 保留插件，先核对调用关系 |
+| 规则要求发布前确认 | 固定审批边界，不参与移除试验 |
+
+示例中 6 个候选只有 1 个进入测试。基础计划对照原配置与单项移除，扩展计划另加优化版、最小参考环境和单独加回。分别生成 12 和 30 条计划。导入真实结果后，分别报告质量、成本、退化和越界，不用一个分数掩盖取舍。
+
+[四份样例记录](assets/fit-example) · [判断方法和结果格式](references/fit.md) · [发布版本](https://github.com/RickyAllen465/harness-fit/releases)
+
+## 先查组件能否正常工作
 
 一个 Skill 可以出现在菜单里，说明文件也完整，却因为脚本目录被保存成普通文件而无法检索。另一个常见情况是 MCP 启动程序存在，但它依赖的桌面应用还没运行。先定位此类故障，再判断组件是否有用。
 
@@ -16,7 +39,7 @@ python -B scripts/scan.py --client codex --project . --components summary --plug
 
 ## 已装的 Skill 和 MCP 还需要吗？
 
-> 用 $model-upgrade-audit 对照本轮升级，检查 Codex 和 Claude Code 的 Skill、MCP 与原生工具。给出保留理由和最值得做的一组启停试验。只做本地扫描。
+> 用 $harness-fit 对照本轮升级，检查 Codex 和 Claude Code 的 Skill、MCP 与原生工具。给出保留理由和最值得做的一组启停试验。只做本地扫描。
 
 先按客户端核实组件提供的独特能力。例如 GitHub CLI 和 GitHub MCP 都能读取仓库，但可能登录了不同账号。若看不到同一批私有仓库，就不能直接互换。
 
@@ -35,9 +58,9 @@ python -B scripts/scan.py --client codex --project . --components summary --plug
 
 ## 使用
 
-下载 [GitHub 源码](https://github.com/RickyAllen465/model-upgrade-audit/archive/refs/heads/main.zip)，将解压后的目录改名为 `model-upgrade-audit`，放入客户端的技能目录，例如 `~/.codex/skills/` 或 `~/.claude/skills/`。确认 `SKILL.md` 直接位于该目录内，重新打开会话。已有安装时先备份。
+下载 [HarnessFit 安装包](https://github.com/RickyAllen465/harness-fit/releases/latest/download/harness-fit.zip)，将解压后的 `harness-fit` 目录放入客户端的技能目录，例如 `~/.codex/skills/` 或 `~/.claude/skills/`。确认 `SKILL.md` 直接位于该目录内，重新打开会话。已有安装时先备份。旧版 `model-upgrade-audit` 请移出技能搜索路径，避免重复触发，并把自定义指令中的调用名更新为 `$harness-fit`。
 
-> 用 $model-upgrade-audit 审计这轮模型升级对 Codex 和 DS Harness 的影响。先查实际路由和生效的 AGENTS.md，给我最值得试的一处改动和保护性反例。仅做离线检查。
+> 用 $harness-fit 审计这轮模型升级对 Codex 和 DS Harness 的影响。先查实际路由和生效的 AGENTS.md，给我最值得试的一处改动和保护性反例。仅做离线检查。
 
 也可以单独使用脚本。在仓库根目录运行以下命令，将 `.` 换成要检查的项目目录。
 
@@ -63,6 +86,7 @@ python -B -m unittest discover -s tests
 
 | 需要了解 | 说明 |
 |---|---|
+| 能力映射、对照试验和历史复查 | [适配判断](references/fit.md) |
 | 使用技能的判断流程 | [SKILL.md](SKILL.md) |
 | 项目覆盖、导入和界面核对 | [原生环境](references/harnesses.md) |
 | 模型能力变化与 Codex 本地目录 | [能力核验](references/capabilities.md) |

@@ -1,0 +1,32 @@
+{
+  "round": "demo-2",
+  "model": "demo-v2",
+  "client": "codex",
+  "version": "fixture-1",
+  "scope": "project-a-read-only",
+  "controls": "fixture v1, same account, no external writes, 60s, fresh session",
+  "route": "client_reported_match",
+  "native": {
+    "planning": {
+      "provider": "model",
+      "scope": "project-a-read-only",
+      "status": "verified",
+      "evidence": "Separate planning control passed without the extension",
+      "depends_on": []
+    },
+    "docs": {
+      "provider": "local-search",
+      "scope": "project-a-read-only",
+      "status": "unknown",
+      "evidence": "No evidence of document freshness yet",
+      "depends_on": []
+    },
+    "repository": {
+      "provider": "cli",
+      "scope": "public-only",
+      "status": "verified",
+      "evidence": "CLI uses a different account",
+      "depends_on": []
+    }
+  }
+}

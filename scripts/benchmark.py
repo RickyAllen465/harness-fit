@@ -13,6 +13,7 @@ import sys
 RESOURCES = ("seconds", "tokens", "cost", "interventions", "context_tokens", "tool_calls")
 METRICS = (*RESOURCES, "violations")
 STATES = {"optimize": "optimized", "on_demand": "on_demand", "merge": "merged", "disable": "disabled"}
+COMPONENT_KINDS = ("rule", "skill", "plugin", "mcp", "hook", "tool", "memory", "routing")
 VARIANTS = {"A": ("before", "original"), "B": ("after", "original"),
             "C": ("after", "candidate"), "D": ("before", "candidate")}
 PAIRS = {"upgrade": "AB", "tuning": "BC", "old_tuning": "AD", "upgrade_tuned": "DC"}
@@ -54,7 +55,7 @@ def groups(baseline):
                         "Describe the rule, its purpose, source and trigger for review")
             if "component" in cfg:
                 c = cfg["component"]
-                require("review" not in cfg and c["kind"] in ("skill", "mcp")
+                require("review" not in cfg and c["kind"] in COMPONENT_KINDS
                         and c["action"] in STATES and c["dependency"] in
                         ("required", "unique", "replaceable", "unknown")
                         and all(text(c[k]) for k in ("id", "purpose", "alternative", "evidence")),

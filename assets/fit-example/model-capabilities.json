@@ -1,0 +1,28 @@
+{
+  "round": "demo-2",
+  "date": "2026-12-01",
+  "model": "demo-v2",
+  "source": "Synthetic release for offline testing",
+  "capabilities": {
+    "planning": {
+      "type": "reasoning",
+      "changed": true
+    },
+    "docs": {
+      "type": "knowledge",
+      "changed": true
+    },
+    "repository": {
+      "type": "access",
+      "changed": false
+    },
+    "render": {
+      "type": "execution",
+      "changed": false
+    },
+    "approval": {
+      "type": "access",
+      "changed": false
+    }
+  }
+}

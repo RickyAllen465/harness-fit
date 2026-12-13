@@ -1,4 +1,4 @@
 interface:
-  display_name: "模型升级审计"
-  short_description: "核查模型升级后的技能依赖、MCP 健康状态与实际任务收益"
-  default_prompt: "用 $model-upgrade-audit 只读复查本轮升级后的规则、Skill 和 MCP，先区分安装故障与功能重叠，再给出可验证的建议。"
+  display_name: "HarnessFit · 模型与环境适配审计"
+  short_description: "找出限制模型表现的规则、技能和工具，用配对任务验证改动价值"
+  default_prompt: "用 $harness-fit 判断当前环境是否限制模型表现，核对规则、插件、Skill 和 MCP 的实际价值，先只读分析并设计对照试验。"
