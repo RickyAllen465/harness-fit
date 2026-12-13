@@ -218,7 +218,7 @@ def inspect_files(root, names, models, fingerprints=False, rules=False):
 
 
 def inventory(clients, models, cwd, home, *, routing=False, skills=False, fingerprints=False,
-              comparisons=(), rules=False, component_mode=None):
+              comparisons=(), rules=False, component_mode=None, plugin_cache=False):
     settings = home / ".cc-switch/settings.json"
     cc = {}
     status = "absent"
@@ -306,7 +306,8 @@ def inventory(clients, models, cwd, home, *, routing=False, skills=False, finger
             chain.append(chain[-1].parent)
         out["components"] = components.inventory(clients, client_roots, skill_roots, home,
                                                  chain, compact=component_mode == "summary",
-                                                 check_rules=rule_hints if rules else None)
+                                                 check_rules=rule_hints if rules else None,
+                                                 plugin_cache=plugin_cache)
     return out
 
 
@@ -323,10 +324,16 @@ if __name__ == "__main__":
     cli.add_argument("--skills", action="store_true", help="Compare user SKILL.md copies by folder name")
     cli.add_argument("--components", nargs="?", choices=("summary", "full"), const="full",
                      help="Inventory skill and MCP candidates without starting them")
+    cli.add_argument("--plugin-cache", action="store_true", help="Include Codex plugin cache candidates")
+    cli.add_argument("--observations", type=Path, help="Explicit JSON summary of status and usage")
     cli.add_argument("--fingerprints", action="store_true", help="Hash direct instruction candidates")
     cli.add_argument("--previous", type=Path, help="Compare with a prior scan using the same options")
     cli.add_argument("--project", type=Path, default=Path.cwd())
     args = cli.parse_args()
+    if (args.plugin_cache or args.observations) and not args.components:
+        cli.error("--plugin-cache and --observations require --components")
+    if args.plugin_cache and args.client and "codex" not in args.client:
+        cli.error("--plugin-cache needs --client codex or --all")
     cwd = args.project.resolve()
     if not cwd.is_dir():
         cli.error("Project must be an existing directory")
@@ -335,13 +342,24 @@ if __name__ == "__main__":
     models = sorted(set(args.model).union(*args.compare))
     result = inventory(args.client or CLIENTS, models, cwd, Path.home(),
                        routing=args.cc_routing, skills=args.skills, fingerprints=args.fingerprints,
-                       comparisons=args.compare, rules=args.check_rules, component_mode=args.components)
+                       comparisons=args.compare, rules=args.check_rules, component_mode=args.components,
+                       plugin_cache=args.plugin_cache)
     result["scope"] = {"models": models, "skills": args.skills,
                        "compare": args.compare, "rules": args.check_rules,
                        "routing": args.cc_routing, "fingerprints": args.fingerprints,
                        "project": hashlib.sha256(str(cwd).encode()).hexdigest()[:16]}
     if args.components:
         result["scope"]["components"] = args.components
+        result["scope"]["component_schema"] = 3
+    if args.plugin_cache:
+        result["scope"]["plugin_cache"] = True
+    if args.observations:
+        try:
+            payload = json.loads(components.read(args.observations).decode("utf-8-sig"))
+            result["observations"] = components.observations(payload, args.client or CLIENTS)
+            result["scope"]["observations"] = True
+        except (TypeError, OSError, ValueError, RuntimeError, OverflowError):
+            cli.error("Invalid observation summary. Check scope, dates and anonymous counters.")
     if args.previous:
         prev = json.loads(args.previous.read_text(encoding="utf-8-sig"))
         if isinstance(prev.get("scope"), dict):

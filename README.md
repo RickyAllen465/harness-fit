@@ -4,7 +4,17 @@
 
 An on-demand skill for checking agent instructions, skills and MCP servers after a model release. Inspect local settings, compare matched tasks and keep safeguards intact. Offline scripts use Python 3.11+ and the standard library.
 
-## v0.2.0 · 已装的 Skill 和 MCP 还需要吗？
+## v0.3.0 · 先查组件能否正常工作
+
+一个 Skill 可以出现在菜单里，说明文件也完整，却因为脚本目录被保存成普通文件而无法检索。另一个常见情况是 MCP 启动程序存在，但它依赖的桌面应用还没运行。先定位此类故障，再判断组件是否有用。
+
+```sh
+python -B scripts/scan.py --client codex --project . --components summary --plugin-cache
+```
+
+看 `dependency_issues` 找失效链接和缺失脚本，用 `layers.overlap` 复查内置与用户技能的同名项，用 `launcher_review` 排查启动程序。扫描器不启动服务，不读取历史会话。可选择导入匿名调用统计和已核实的服务状态。[健康检查与用量说明](references/health.md)
+
+## 已装的 Skill 和 MCP 还需要吗？
 
 > 用 $model-upgrade-audit 对照本轮升级，检查 Codex 和 Claude Code 的 Skill、MCP 与原生工具。给出保留理由和最值得做的一组启停试验。只做本地扫描。
 

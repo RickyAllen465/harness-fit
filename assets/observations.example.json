@@ -1,0 +1,9 @@
+{
+  "start": "2026-01-01",
+  "end": "2026-01-07",
+  "records": [
+    {"client": "codex", "kind": "mcp", "id": "demo-docs", "status": "ok", "calls": 10, "failures": 1},
+    {"client": "codex", "kind": "mcp", "id": "demo-render", "status": "unreachable", "calls": null, "failures": null},
+    {"client": "codex", "kind": "skill", "id": "demo-export", "status": "visible", "calls": 0, "failures": 0}
+  ]
+}

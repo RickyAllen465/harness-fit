@@ -1,6 +1,6 @@
 ---
 name: model-upgrade-audit
-description: "按需审计单个模型或一轮升级后的 harness 配置、AGENTS.md、Skill 和 MCP。判断已安装组件是否仍有必要、可否被原生能力替代，检查冗余并配对评测任务质量与成本。适用 Codex、Claude Code、DS Harness、Antigravity、ChatGPT 和 CC Switch 客户端。Use for model release audits, skill and MCP necessity reviews, and regression tests."
+description: "按需审计单个模型或一轮升级后的 harness 配置、AGENTS.md、Skill 和 MCP。检查技能依赖、内置功能重叠、MCP 健康状态与匿名用量，配对评测任务质量和成本，判断是否值得保留。适用 Codex、Claude Code、DS Harness、Antigravity、ChatGPT 和 CC Switch 客户端。Use for model release audits, skill and MCP health checks and regression tests."
 ---
 
 # 模型升级审计
@@ -20,6 +20,8 @@ description: "按需审计单个模型或一轮升级后的 harness 配置、AGE
 ## Skill 和 MCP 还有必要吗
 
 每轮升级都筛查与新能力相关的组件，包括原来只出现一次的组件。直接询问必要性时可独立执行[组件审计](references/components.md)，无需指定新模型。将静态发现与当前会话可见的技能、插件和工具清单对照，补齐动态来源。逐项核验原生替代、功能重叠、任务收益、实际成本、独特能力与依赖。先给保留项和最值得验证的假设。
+
+先查 dependency_issues 和 launcher_review，区分安装损坏和能力不足。Codex 全量审计时加 `--plugin-cache`，分列普通目录、系统和缓存。同名脚本参数一致仍需验证结果、附加工具和权限。检查当前会话可见性，必要时用已有连接的无副作用状态接口，不试运行配置中的命令。仅按授权导入脱敏汇总，见[健康检查与用量](references/health.md)。
 
 按客户端分别输出保留、优化、按需启用、合并、建议停用、待验证。说明证据、覆盖缺口、试验与回退方法。同名、文件大小、低频或暂时不可见都不足以证明冗余。只有在权限和数据范围一致、对照任务通过且收益可重复时才建议停用。默认不启停服务、改写权限或卸载组件。
 
